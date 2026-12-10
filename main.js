@@ -5,7 +5,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
 
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(0, 6, 12);
+camera.position.set(0, 4, 8);
 camera.lookAt(0, 0.5, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -58,6 +58,23 @@ const JUMP_SPEED = 13;
 let vy = 0;
 let grounded = true;
 
+const camTargetPos = new THREE.Vector3();
+
+// Càmera en 3a persona (estàtica: no orbita, mira des de damunt i darrere)
+const CAM_DISTANCE = 10;
+const CAM_HEIGHT = 9;
+
+function updateCamera(delta) {
+  camTargetPos.set(
+    cube.position.x,
+    cube.position.y + CAM_HEIGHT,
+    cube.position.z - CAM_DISTANCE
+  );
+  const t = 1 - Math.exp(-8 * delta); // suavitzat independent de FPS
+  camera.position.lerp(camTargetPos, t);
+  camera.lookAt(cube.position.x, cube.position.y, cube.position.z);
+}
+
 function update(delta) {
   let dx = 0;
   let dz = 0;
@@ -70,8 +87,11 @@ function update(delta) {
     const len = Math.hypot(dx, dz);
     cube.position.x += (dx / len) * SPEED * delta;
     cube.position.z += (dz / len) * SPEED * delta;
-    const target = Math.atan2(dx, dz) + Math.PI;
-    cube.rotation.y += (target - cube.rotation.y) * 0.2;
+    // El cub gira cap a la direcció del moviment
+    const target = Math.atan2(-dx, -dz);
+    let diff = target - cube.rotation.y;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    cube.rotation.y += diff * Math.min(1, 12 * delta);
   }
 
   // Salt amb la barra espaiadora
@@ -95,7 +115,9 @@ function update(delta) {
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
-  update(clock.getDelta());
+  const delta = Math.min(clock.getDelta(), 0.05);
+  update(delta);
+  updateCamera(delta);
   renderer.render(scene, camera);
 }
 animate();
