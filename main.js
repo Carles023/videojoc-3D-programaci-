@@ -60,17 +60,28 @@ let grounded = true;
 
 const camTargetPos = new THREE.Vector3();
 
-// Càmera en 3a persona (estàtica: no orbita, mira des de damunt i darrere)
+// Càmera en 3a persona orbitant al voltant del cub (rotació amb el rató)
 const CAM_DISTANCE = 10;
-const CAM_HEIGHT = 9;
+const cam = { yaw: Math.PI, pitch: 1.1, dragging: false };
+
+renderer.domElement.addEventListener("mousedown", (e) => {
+  if (e.button === 0) cam.dragging = true;
+});
+window.addEventListener("mouseup", () => (cam.dragging = false));
+window.addEventListener("mousemove", (e) => {
+  if (!cam.dragging) return;
+  cam.yaw -= e.movementX * 0.004;
+  cam.pitch = THREE.MathUtils.clamp(cam.pitch + e.movementY * 0.004, 0.35, 1.45);
+});
 
 function updateCamera(delta) {
+  const horiz = CAM_DISTANCE * Math.cos(cam.pitch);
   camTargetPos.set(
-    cube.position.x,
-    cube.position.y + CAM_HEIGHT,
-    cube.position.z - CAM_DISTANCE
+    cube.position.x - Math.sin(cam.yaw) * horiz,
+    cube.position.y + CAM_DISTANCE * Math.sin(cam.pitch),
+    cube.position.z - Math.cos(cam.yaw) * horiz
   );
-  const t = 1 - Math.exp(-8 * delta); // suavitzat independent de FPS
+  const t = 1 - Math.exp(-10 * delta); // suavitzat independent de FPS
   camera.position.lerp(camTargetPos, t);
   camera.lookAt(cube.position.x, cube.position.y, cube.position.z);
 }
@@ -84,11 +95,16 @@ function update(delta) {
   if (keys["KeyD"]) dx += 1;
 
   if (dx !== 0 || dz !== 0) {
+    // Moviment relatiu a la càmera: W = cap endavant segons la vista
+    const sin = Math.sin(cam.yaw);
+    const cos = Math.cos(cam.yaw);
+    const mx = dx * cos + dz * sin;
+    const mz = -dx * sin + dz * cos;
     const len = Math.hypot(dx, dz);
-    cube.position.x += (dx / len) * SPEED * delta;
-    cube.position.z += (dz / len) * SPEED * delta;
+    cube.position.x += (mx / len) * SPEED * delta;
+    cube.position.z += (mz / len) * SPEED * delta;
     // El cub gira cap a la direcció del moviment
-    const target = Math.atan2(-dx, -dz);
+    const target = Math.atan2(-mx, -mz);
     let diff = target - cube.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     cube.rotation.y += diff * Math.min(1, 12 * delta);
