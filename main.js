@@ -62,17 +62,25 @@ const camTargetPos = new THREE.Vector3();
 
 // Càmera en 3a persona orbitant al voltant del cub (rotació amb el rató)
 const CAM_DISTANCE = 10;
-const cam = { yaw: Math.PI, pitch: 1.1, dragging: false };
+const cam = { yaw: Math.PI, pitch: 1.1 };
 
-renderer.domElement.addEventListener("mousedown", (e) => {
-  if (e.button === 0) cam.dragging = true;
+// Bloqueig del rató: clic per capturar, ESC per alliberar
+const hud = document.getElementById("hud");
+function updateHud() {
+  hud.textContent = document.pointerLockElement
+    ? "Mou el rató per girar la càmera — ESC per alliberar el ratolí"
+    : "Fes clic per bloquejar el ratolí i moure la càmera";
+}
+renderer.domElement.addEventListener("click", () => {
+  if (!document.pointerLockElement) renderer.domElement.requestPointerLock();
 });
-window.addEventListener("mouseup", () => (cam.dragging = false));
-window.addEventListener("mousemove", (e) => {
-  if (!cam.dragging) return;
-  cam.yaw -= e.movementX * 0.004;
-  cam.pitch = THREE.MathUtils.clamp(cam.pitch + e.movementY * 0.004, 0.35, 1.45);
+document.addEventListener("pointerlockchange", updateHud);
+document.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  cam.yaw -= e.movementX * 0.003;
+  cam.pitch = THREE.MathUtils.clamp(cam.pitch + e.movementY * 0.003, 0.35, 1.45);
 });
+updateHud();
 
 function updateCamera(delta) {
   const horiz = CAM_DISTANCE * Math.cos(cam.pitch);
